@@ -19,7 +19,13 @@ def returns_to_go(rewards, gamma):
         with rewards[t]. Keep chronological order and input dtype/device.
         No baseline subtraction or normalization. No gradient is needed.
     Do not modify rewards in place or combine different episodes here."""
-    raise NotImplementedError("C1: returns_to_go")
+    with torch.no_grad():
+        returns = torch.empty_like(rewards)
+        running = rewards.new_zeros(())
+        for t in range(len(rewards) - 1, -1, -1):
+            running = rewards[t] + gamma * running
+            returns[t] = running
+    return returns
 
 
 def policy_loss(log_probs, advantages, discounts, episode_count):
@@ -40,7 +46,7 @@ def policy_loss(log_probs, advantages, discounts, episode_count):
         Keep gradients through log_probs only; detach the update weights.
     All three vectors must be aligned in the same transition order.
     Do not add a second gamma**t factor or normalize the update weights."""
-    raise NotImplementedError("C1: policy_loss")
+    return -(discounts.detach() * log_probs * advantages.detach()).sum() / episode_count
 
 
 def baseline_advantages(returns, values):
@@ -58,7 +64,7 @@ def baseline_advantages(returns, values):
         Detached floating tensor [N] containing G-V in input order.
         No averaging or normalization; preserve input dtype/device.
     Both vectors refer to the same transitions. Do not mutate either input."""
-    raise NotImplementedError("C2: baseline_advantages")
+    return (returns - values).detach()
 
 
 def value_loss(values, targets):
@@ -78,7 +84,7 @@ def value_loss(values, targets):
         Average squared errors over N transitions, without a factor 1/2.
         Gradients reach values, not targets (use targets.detach()).
     The vectors have matching entries and no trailing dimension [N,1]."""
-    raise NotImplementedError("C2: value_loss")
+    return ((values - targets.detach()) ** 2).mean()
 
 
 def td_targets(rewards, next_values, ended, gamma):
@@ -101,7 +107,7 @@ def td_targets(rewards, next_values, ended, gamma):
         discounted next-state value. Preserve reward dtype/device.
     Entries of all vectors describe the same transitions. Do not use the
     next episode's reset state as the successor of a terminal transition."""
-    raise NotImplementedError("C3: td_targets")
+    return (rewards + gamma * torch.where(ended, torch.zeros_like(next_values), next_values)).detach()
 
 
 def td_advantages(targets, values):
@@ -119,7 +125,7 @@ def td_advantages(targets, values):
     Returns:
         Detached floating tensor [N] containing y-V(S), not a scalar mean.
         Preserve input dtype/device; no normalization or input mutation."""
-    raise NotImplementedError("C3: td_advantages")
+    return (targets - values).detach()
 
 
 def n_step_targets(rewards, values, gamma, n):

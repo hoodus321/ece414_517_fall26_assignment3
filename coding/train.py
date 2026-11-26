@@ -87,7 +87,7 @@ def update(agent, actor_opt, critic_opt, episodes, args):
     dist = torch.distributions.Categorical(logits=logits)
     log_probs = dist.log_prob(actions)
     # TODO C4-A: assign scalar loss using alg.policy_loss and the variables above.
-    raise NotImplementedError("C4-A: connect actor loss in train.update")
+    loss = alg.policy_loss(log_probs, advantages, discounts, len(episodes))
     actor_opt.zero_grad()       # Clear gradients from the preceding batch.
     loss.backward()            # Autograd differentiates the policy loss.
     torch.nn.utils.clip_grad_norm_(agent.policy.parameters(), 5.0)
@@ -101,7 +101,7 @@ def update(agent, actor_opt, critic_opt, episodes, args):
             current_values = agent.values(obs)  # [N], WITH a gradient graph
             # TODO C4-B: assign scalar critic_loss using alg.value_loss.
             # Choose the target from STEP 1, not the actor update weights.
-            raise NotImplementedError("C4-B: connect value loss in train.update")
+            critic_loss = alg.value_loss(current_values, targets)
             critic_loss.backward()  # Autograd differentiates squared error.
             torch.nn.utils.clip_grad_norm_(agent.value.parameters(), 5.0)
             critic_opt.step()       # Adam changes only the value parameters.
